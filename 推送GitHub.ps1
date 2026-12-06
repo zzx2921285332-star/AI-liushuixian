@@ -1,7 +1,7 @@
-# 一键推送到 GitHub
-# 用法：右键「使用 PowerShell 运行」，或在本文件夹里执行 .\推送GitHub.ps1 https://github.com/你的账号/ai-pipeline.git
+﻿# 一键推送（双击即可，默认推到固定仓库）
+# 说明：本机有个代理会拦 github.com（返回 502），脚本里已自动绕过。
 
-param([string]$Repo)
+param([string]$Repo = "https://github.com/zzx2921285332-star/AI-liushuixian.git")
 
 $ErrorActionPreference = 'Stop'
 Set-Location -Path $PSScriptRoot
@@ -9,31 +9,36 @@ Set-Location -Path $PSScriptRoot
 $git = 'C:\zzx软件\浏览器下载\git\Git\cmd\git.exe'
 if (-not (Test-Path $git)) { $git = 'git' }
 
-if (-not $Repo) {
-    $Repo = Read-Host "请输入 GitHub 仓库地址（形如 https://github.com/你的账号/ai-pipeline.git）"
-}
-if (-not $Repo) { Write-Host "没填地址，退出。" -ForegroundColor Yellow; exit 1 }
+# 关键：清掉代理，否则 github.com 会 502
+$env:HTTPS_PROXY = $null
+$env:HTTP_PROXY  = $null
+$env:https_proxy = $null
+$env:http_proxy  = $null
+$env:ALL_PROXY   = $null
 
-Write-Host "`n[1/3] 检查本地仓库..." -ForegroundColor Cyan
-& $git rev-parse --is-inside-work-tree | Out-Null
 $branch = (& $git branch --show-current).Trim()
 if (-not $branch) { $branch = 'main' }
 
-Write-Host "[2/3] 设置远程地址..." -ForegroundColor Cyan
+Write-Host "[1/3] 待提交的改动：" -ForegroundColor Cyan
+& $git status --short
+
+Write-Host "`n[2/3] 提交..." -ForegroundColor Cyan
+& $git add -A
+& $git commit -m ("保存进度 " + (Get-Date -Format "yyyy-MM-dd HH:mm"))
+
+Write-Host "`n[3/3] 推送到 $Repo" -ForegroundColor Cyan
 $existing = (& $git remote) 2>$null
 if ($existing -contains 'origin') {
     & $git remote set-url origin $Repo
 } else {
     & $git remote add origin $Repo
 }
-& $git remote -v
-
-Write-Host "[3/3] 推送中（第一次会弹出浏览器让你登录 GitHub，登录完自动继续）..." -ForegroundColor Cyan
 & $git push -u origin $branch
 
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "`n✅ 推送成功：$Repo" -ForegroundColor Green
-    Write-Host "接下来三个工具都连这一个仓库就行。" -ForegroundColor Green
+    Write-Host "`n推送完成" -ForegroundColor Green
 } else {
-    Write-Host "`n❌ 推送失败。常见原因：仓库还没在 GitHub 上创建 / 地址填错 / 没登录。" -ForegroundColor Red
+    Write-Host "`n推送失败：检查网络或仓库地址" -ForegroundColor Red
 }
+Write-Host "`n按任意键关闭..."
+$null = $Host.UI.RawUI.ReadKey('NoEcho,IncludeKeyDown')
